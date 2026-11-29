@@ -1,6 +1,6 @@
 import Canal from "../model/canal.model.js";
 
-// devuelve el documento creado para poder usar su _id como FK en otros documentos
+
 export async function crearCanal(titulo, descripcion, id_espacio) {
     return await Canal.create({
         titulo: titulo,

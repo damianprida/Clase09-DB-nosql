@@ -1,6 +1,6 @@
 import EspacioTrabajo from "../model/espacioTrabajo.model.js";
 
-// devuelve el documento creado para poder usar su _id como FK en otros documentos
+
 export async function crearEspacio (titulo, descripcion){
     return await EspacioTrabajo.create({
         titulo: titulo,
