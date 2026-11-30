@@ -2,10 +2,10 @@ import connectToDatabase from "./config/mongodb.config.js";
 import express from "express";
 import statusRouter from "./routes/status.router.js";
 import productsRouter from "./routes/product.router.js";
+import authRouter from "./routes/auth.router.js";
+import ENVIRONMENT from "./config/environment.config.js";
 
 await connectToDatabase();
-
-const port = 8080
 
 const app = express()
 
@@ -16,8 +16,12 @@ app.use('/api/status', statusRouter)
 
 app.use('/api/products', productsRouter)
 
+app.use('/api/auth', authRouter)
 
 
+
+
+const port = Number(ENVIRONMENT.PORT) || 8080
 
 app.listen(
    port,
