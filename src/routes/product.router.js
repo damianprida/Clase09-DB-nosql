@@ -1,12 +1,6 @@
 import express from "express"
 import { isValidObjectId } from "mongoose"
-import {
-    crearProducto,
-    obtenerProductos,
-    obtenerProductoPorId,
-    actualizarProductoPorId,
-    eliminarProductoPorId
-} from '../repository/product.repository.js'
+import {crearProducto,obtenerProductos,obtenerProductoPorId,actualizarProductoPorId,eliminarProductoPorId} from '../repository/product.repository.js'
 
 const productsRouter = express.Router()
 
@@ -17,51 +11,43 @@ productsRouter.get(
             const { search_term, min_price, max_price } = request.query
 
             if (min_price && (isNaN(min_price) || Number(min_price) < 0)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: 'min_price debe ser un numero positivo'
                 })
             }
 
             if (max_price && (isNaN(max_price) || Number(max_price) < 0)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: 'max_price debe ser un numero positivo'
                 })
             }
 
             if (min_price && max_price && Number(min_price) > Number(max_price)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: 'min_price debe ser un numero menor o igual a max_price'
                 })
             }
 
-            let filtered_products = await obtenerProductos()
+            const filtros = {}
+            if (min_price) filtros.min_price = Number(min_price)
+            if (max_price) filtros.max_price = Number(max_price)
+            if (search_term) filtros.search_term = String(search_term).trim()
 
-            if (min_price) {
-                filtered_products = filtered_products.filter(product => product.price >= Number(min_price))
-            }
+            const products = await obtenerProductos(filtros)
 
-            if (max_price) {
-                filtered_products = filtered_products.filter(product => product.price <= Number(max_price))
-            }
-
-            if (search_term) {
-                const termino = String(search_term).trim().toLowerCase()
-                filtered_products = filtered_products.filter(product => product.title.toLowerCase().includes(termino))
-            }
-
-            response.send({
+            response.status(200).json({
                 ok: true,
                 message: "Lista de productos obtenida",
                 data: {
-                    products: filtered_products
+                    products: products
                 }
             })
         } catch (error) {
             console.error("Error al obtener productos:", error)
-            response.send({
+            response.status(500).json({
                 ok: false,
                 message: "error interno al obtener los productos"
             })
@@ -76,21 +62,21 @@ productsRouter.post(
             const { title, price } = request.body
 
             if (!title || price === undefined || price === null || price === '') {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: 'title y price son valores requeridos'
                 })
             }
 
             if (typeof title !== "string" || title.trim().length < 2) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
-                    message: "title debe ser un string de mas de 2 caracteres"
+                    message: "title debe ser un string de al menos 2 caracteres"
                 })
             }
 
             if (isNaN(price) || Number(price) <= 0) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: "price debe ser un numero, positivo"
                 })
@@ -98,7 +84,7 @@ productsRouter.post(
 
             const producto_creado = await crearProducto(title.trim(), Number(price))
 
-            return response.send({
+            return response.status(201).json({
                 ok: true,
                 message: "producto creado exitosamente",
                 data: {
@@ -107,7 +93,7 @@ productsRouter.post(
             })
         } catch (error) {
             console.error("Error al crear producto:", error)
-            response.send({
+            response.status(500).json({
                 ok: false,
                 message: "error interno al crear el producto"
             })
@@ -122,7 +108,7 @@ productsRouter.get(
             const { product_id } = request.params
 
             if (!isValidObjectId(product_id)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: "el id del producto no es un id valido"
                 })
@@ -131,13 +117,13 @@ productsRouter.get(
             const product = await obtenerProductoPorId(product_id)
 
             if (!product) {
-                return response.send({
+                return response.status(404).json({
                     ok: false,
                     message: "producto por id no encontrado"
                 })
             }
 
-            return response.send({
+            return response.status(200).json({
                 ok: true,
                 message: "producto encontrado",
                 data: {
@@ -146,7 +132,7 @@ productsRouter.get(
             })
         } catch (error) {
             console.error("Error al buscar producto:", error)
-            response.send({
+            response.status(500).json({
                 ok: false,
                 message: "error interno al buscar el producto"
             })
@@ -162,28 +148,28 @@ productsRouter.put(
             const { title, price } = request.body
 
             if (!isValidObjectId(product_id)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: "el id del producto no es un id valido"
                 })
             }
 
             if (title === undefined && price === undefined) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: "debe enviar title o price para actualizar"
                 })
             }
 
             if (title !== undefined && (typeof title !== "string" || title.trim().length < 2)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
-                    message: 'El titulo debe ser un texto de mas de 2 caracteres'
+                    message: 'El titulo debe ser un texto de al menos 2 caracteres'
                 })
             }
 
             if (price !== undefined && (isNaN(price) || Number(price) <= 0)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: 'El precio debe ser un numero positivo'
                 })
@@ -196,13 +182,13 @@ productsRouter.put(
             const producto_actualizado = await actualizarProductoPorId(product_id, datos_actualizados)
 
             if (!producto_actualizado) {
-                return response.send({
+                return response.status(404).json({
                     ok: false,
                     message: 'Producto no encontrado'
                 })
             }
 
-            return response.send({
+            return response.status(200).json({
                 ok: true,
                 message: "Producto actualizado exitosamente",
                 data: {
@@ -211,7 +197,7 @@ productsRouter.put(
             })
         } catch (error) {
             console.error("Error al actualizar producto:", error)
-            response.send({
+            response.status(500).json({
                 ok: false,
                 message: "error interno al actualizar el producto"
             })
@@ -226,7 +212,7 @@ productsRouter.delete(
             const { product_id } = request.params
 
             if (!isValidObjectId(product_id)) {
-                return response.send({
+                return response.status(400).json({
                     ok: false,
                     message: "el id del producto no es un id valido"
                 })
@@ -235,19 +221,19 @@ productsRouter.delete(
             const producto_eliminado = await eliminarProductoPorId(product_id)
 
             if (!producto_eliminado) {
-                return response.send({
+                return response.status(404).json({
                     ok: false,
                     message: "producto por id no encontrado"
                 })
             }
 
-            return response.send({
+            return response.status(200).json({
                 ok: true,
                 message: "producto eliminado exitosamente"
             })
         } catch (error) {
             console.error("Error al eliminar producto:", error)
-            response.send({
+            response.status(500).json({
                 ok: false,
                 message: "error interno al eliminar el producto"
             })

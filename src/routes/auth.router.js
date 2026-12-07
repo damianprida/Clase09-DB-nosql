@@ -1,88 +1,235 @@
 import express from "express"
-import {crearUsuario,buscarUsuarioPorEmail} from "../repository/user.repository.js"
-import { validarEmail } from "./utils/validation.utils.js"
+import { buscarUsuarioPorEmail, crearUsuario, actualizarUsuarioPorId } from "../repository/user.repository.js"
+import { validarEmail, validarStringRequerido } from "./utils/validation.utils.js"
+import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
+import ENVIRONMENT from "../config/environment.config.js"
+import mailerTransport from "../config/meiler.config.js"
+
 
 const authRouter = express.Router()
 
+// POST /api/auth/register
 authRouter.post(
-    '/register',
-    async (request, response) => {
+    "/register", 
+    async function (request, response) {
+    try {
+        const {name, email, password} = request.body || {}
+        
+        // 1. Validar campos del body
+        if (!validarStringRequerido(email)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo email es requerido"
+            })
+        }
+        if (!validarEmail(email)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo email debe tener un formato valido"
+            })
+        }
+        if (!validarStringRequerido(name)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo name es requerido"
+            })
+        }
+        if (!validarStringRequerido(password)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo password es requerido"
+            })
+        }
+        const emailNormalizado = email.trim().toLowerCase()
+        const nombreNormalizado = name.trim()
+
+        // 2. Validar que el usuario no exista (para eso usar el email)
+        const usuarioExistente = await buscarUsuarioPorEmail(emailNormalizado)
+      
+        if (usuarioExistente) {
+            return response.status(409).json({
+                ok: false,
+                message: "Ya existe un usuario con ese email"
+            })
+        }
+
+        const contraseniaEncriptada = await bcrypt.hash(password, 12)
+
+        // 3. Crear el usuario en la db (con los datos normalizados)
+        const usuarioCreado = await crearUsuario(nombreNormalizado, emailNormalizado, contraseniaEncriptada)
+
+
+        const token_de_verificacion = jwt.sign(
+            {
+                email: emailNormalizado,
+                id: usuarioCreado._id
+            },
+            ENVIRONMENT.JWT_SECRET_KEY
+        )
+
+        await mailerTransport.sendMail({
+            to: email,
+            from: ENVIRONMENT.GMAIL_USERNAME,
+            subject: 'Verifica tu correo electronico',
+            html: `
+                <h1>Verifica tu correo electronico</h1>
+                <a href='${ENVIRONMENT.URL_BACKEND}/api/auth/verify-email/${token_de_verificacion}'>Click aqui</a>
+            `
+        })
+
+
+        return response.status(201).json({
+            ok: true,
+            message: "Usuario creado correctamente",
+            data: {
+                user_created: {
+                    id: usuarioCreado._id,
+                    nombre: usuarioCreado.nombre,
+                    email: usuarioCreado.email
+                },
+                id_created: usuarioCreado._id
+            }
+        })
+    } catch (error) {
+        console.log("ERROR AL REGISTRAR USUARIO", error)
+        return response.status(500).json({
+            ok: false,
+            message: "Error interno del servidor",
+            error: error.message
+        })
+    }
+})
+
+//POST /api/auth/login
+//body: {email, password}
+/* 
+Verificar email
+Verificar password
+Buscar por email al usuario
+Comparar la password con el hash guardado en DB
+*/
+
+authRouter.post(
+    '/login',
+    async function (request, response) {
+        const {email, password} = request.body || {}
+
+        if (!validarStringRequerido(email)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo email es requerido"
+            })
+        }
+        if (!validarEmail(email)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo email debe tener un formato valido"
+            })
+        }
+        if (!validarStringRequerido(password)) {
+            return response.status(400).json({
+                ok: false,
+                message: "El campo password es requerido"
+            })
+        }
+
+        const emailNormalizadoLogin = email.trim().toLowerCase()
+        const usuario = await buscarUsuarioPorEmail(emailNormalizadoLogin)
+        if(!usuario){
+            return response.status(401).json(
+                {
+                    ok: false,
+                    message: "Mail o contraseña incorrecta"
+                    //message: "Usuario no encontrado"
+                }
+            )
+        }
+
+        const esLaContraseniaCorrecta = await bcrypt.compare(password, usuario.password)
+
+        if(!esLaContraseniaCorrecta){
+            return response.status(401).json(
+                {
+                    ok: false,
+                    message: "Mail o contraseña incorrecta"
+                }
+            )
+        }
+
+        /* Estos datos se guardaran en la credencial de acceso, IMPORTANTE NO COLOCAR DATOS SENSIBLES */
+        const datos_sesion = {
+            email: usuario.email,
+            nombre: usuario.nombre,
+            fecha_creacion: usuario.fecha_creacion,
+            id: usuario._id
+        }
+
+        /* 
+        Firmar un jsonwebtoken
+        un JSONWEBTOKEN es un objeto de JS pasado a JSON y luego pasado a base64, a su vez este token estara firmado por medio de una clave encriptada, osea que info esta "publica" pero la gracia es que esta FIRMADA, es decir que podemos verificar su autoria
+
+        .sing recibe: 
+            1. contenido (un objeto de JS con los datos a guardar en sesion)
+            2. clave
+        */
+        const access_token = jwt.sign(
+            datos_sesion,
+            ENVIRONMENT.JWT_SECRET_KEY
+        )
+
+        return response.status(200).json({
+            ok:true,
+            message: "Sesion iniciada con exito",
+            data: {
+                access_token
+            }
+        })
+    }   
+)
+
+// GET /api/auth/verify-email/:token
+// El token viene dentro del link del mail de registro
+authRouter.get(
+    '/verify-email/:token',
+    async function (request, response) {
         try {
-            const { name, email, password } = request.body
+            const { token } = request.params
 
-            // 1. Validar campos del body
-            if (!name || !email || !password) {
-                return response.send({
+            // 1. Verificar la firma y la expiracion del token
+            let datos_verificacion
+            try {
+                datos_verificacion = jwt.verify(token, ENVIRONMENT.JWT_SECRET_KEY)
+            } catch (error) {
+                return response.status(400).json({
                     ok: false,
-                    message: 'email, name y password son valores requeridos'
-                })
-            }
-            if (typeof name !== "string" || name.trim().length < 2) {
-                return response.send({
-                    ok: false,
-                    message: 'name debe ser un string de mas de 2 caracteres'
+                    message: "Token de verificacion invalido o expirado"
                 })
             }
 
-            if (typeof email !== "string" || !validarEmail(email)) {
-                return response.send({
-                    ok: false,
-                    message: 'email debe ser un email valido'
-                })
-            }
-
-            if (typeof password !== "string" || password.trim().length < 1) {
-                return response.send({
-                    ok: false,
-                    message: 'password debe ser un string no vacio'
-                })
-            }
-
-            const email_normalizado = email.trim().toLowerCase()
-
-            // 2. Validar que el usuario no exista (por email)
-            const usuario_existente = await buscarUsuarioPorEmail(email_normalizado)
-
-            if (usuario_existente) {
-                return response.send({
-                    ok: false,
-                    message: 'ya existe un usuario registrado con ese email'
-                })
-            }
-
-            // 3. Crear el usuario en la db
-            const usuario_creado = await crearUsuario(
-                name.trim(),
-                email_normalizado,
-                password
+            // 2. Marcar el email como verificado
+            const usuario_actualizado = await actualizarUsuarioPorId(
+                datos_verificacion.id,
+                { email_verificado: true }
             )
 
-            // 4. Finalizar respondiendo que se creo correctamente
-            return response.send({
-                ok: true,
-                message: "usuario creado exitosamente",
-                data: {
-                    user_details: {
-                        _id: usuario_creado._id,
-                        nombre: usuario_creado.nombre,
-                        email: usuario_creado.email,
-                        fecha_creacion: usuario_creado.fecha_creacion
-                    }
-                }
-            })
-        } catch (error) {
-            // 11000 = duplicate key (email con indice unique)
-            if (error?.code === 11000) {
-                return response.send({
+            if (!usuario_actualizado) {
+                return response.status(404).json({
                     ok: false,
-                    message: 'ya existe un usuario registrado con ese email'
+                    message: "Usuario no encontrado"
                 })
             }
 
-            console.error("Error al registrar usuario:", error)
-            response.send({
+            return response.status(200).json({
+                ok: true,
+                message: "Email verificado correctamente"
+            })
+        } catch (error) {
+            console.log("ERROR AL VERIFICAR EMAIL", error)
+            return response.status(500).json({
                 ok: false,
-                message: "error interno al registrar el usuario"
+                message: "Error interno del servidor",
+                error: error.message
             })
         }
     }
