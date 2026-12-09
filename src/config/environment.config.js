@@ -1,9 +1,4 @@
-/*Leer variables de entorno, guardarlas y exportarlas para todo el proyecto
- */
-
 import dotenv from "dotenv";
-
-//Leer variables de entorno
 
 dotenv.configDotenv();
 

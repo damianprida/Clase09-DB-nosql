@@ -6,9 +6,6 @@ import { validarStringRequerido } from "./utils/validation.utils.js"
 
 const workspaceRouter = express.Router()
 
-// POST /api/workspace
-// body: {title, description}
-// Requiere estar autenticado
 workspaceRouter.post(
     '/',
     authMiddleware,
@@ -16,7 +13,6 @@ workspaceRouter.post(
         try {
             const { title, description } = request.body || {}
 
-            // 1. Validar que haya titulo
             if (!validarStringRequerido(title)) {
                 return response.status(400).json({
                     ok: false,
@@ -24,19 +20,15 @@ workspaceRouter.post(
                 })
             }
 
-            // Info de sesion que deja el authMiddleware
-            // viene con: { email, nombre, fecha_creacion, id }
             console.log("SESION:", request.user)
 
             const id_usuario = request.user.id
 
-            // 2. Crear el espacio de trabajo en la DB
             const espacio_creado = await crearEspacio(
                 title.trim(),
                 description ? String(description).trim() : undefined
             )
 
-            // 3. Crear la membresia con rol "dueño" para el usuario de la sesion
             const membresia_creada = await crearMembresia(
                 'dueño',
                 id_usuario,

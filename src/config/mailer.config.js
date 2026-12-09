@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import ENVIRONMENT from "./environment.config.js";
 
-const meilerTransporter = nodemailer.createTransport({
+const mailerTransport = nodemailer.createTransport({
         service: "gmail",
         auth: {
             user: ENVIRONMENT.GMAIL_USERNAME,
@@ -10,4 +10,4 @@ const meilerTransporter = nodemailer.createTransport({
     }
 )
 
-export default meilerTransporter;
+export default mailerTransport;
