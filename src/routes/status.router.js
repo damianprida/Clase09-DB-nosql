@@ -1,24 +1,16 @@
 import express from "express"
+import statusController from "../controllers/status.controller.js"
 
 const statusRouter = express.Router()
 
 statusRouter.get(
     "/ping",
-    (request, response) => {
-        response.send({
-            ok: true,
-            message: "pong"
-        })
-    }
+    statusController.ping
 )
 
 statusRouter.get(
     '/',
-    (request, response) => {
-        response.send({
-            ok: true
-        })
-    }
+    statusController.getStatus
 )
 
 export default statusRouter
