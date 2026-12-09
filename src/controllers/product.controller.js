@@ -5,8 +5,8 @@ import {
     obtenerProductoPorId as obtenerProductoRepository,
     obtenerProductos as obtenerProductosRepository
 } from "../repository/product.repository.js"
-import ServerError from "../routes/utils/serverError.utils.js"
-import { validarObjectId, validarStringRequerido } from "../routes/utils/validation.utils.js"
+import ServerError from "../utils/serverError.utils.js"
+import { validarObjectId, validarStringRequerido } from "../utils/validation.utils.js"
 
 class ProductController {
     constructor() {

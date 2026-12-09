@@ -1,10 +1,10 @@
 import ENVIRONMENT from "../config/environment.config.js"
 import mailerTransport from "../config/mailer.config.js"
 import { buscarUsuarioPorEmail, crearUsuario, actualizarUsuarioPorId } from "../repository/user.repository.js"
-import ServerError from "../routes/utils/serverError.utils.js"
+import ServerError from "../utils/serverError.utils.js"
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcrypt'
-import { validarEmail, validarStringRequerido } from "../routes/utils/validation.utils.js"
+import { validarEmail, validarStringRequerido } from "../utils/validation.utils.js"
 
 class AuthController {
     constructor() {

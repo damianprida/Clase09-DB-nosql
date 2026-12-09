@@ -1,5 +1,5 @@
 import express from "express"
-import authMiddleware from "../config/middlewares/auth.middleware.js"
+import authMiddleware from "../middlewares/auth.middleware.js"
 import productController from "../controllers/product.controller.js"
 
 const productsRouter = express.Router()

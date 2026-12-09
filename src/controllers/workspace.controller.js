@@ -1,7 +1,7 @@
 import { crearMembresia } from "../repository/membresia.repository.js"
 import { crearEspacio as crearEspacioRepository } from "../repository/espacioTrabajo.repository.js"
-import ServerError from "../routes/utils/serverError.utils.js"
-import { validarStringRequerido } from "../routes/utils/validation.utils.js"
+import ServerError from "../utils/serverError.utils.js"
+import { validarStringRequerido } from "../utils/validation.utils.js"
 
 class WorkspaceController {
     constructor() {

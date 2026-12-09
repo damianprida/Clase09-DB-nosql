@@ -5,7 +5,7 @@ import productsRouter from "./routes/product.router.js";
 import authRouter from "./routes/auth.router.js";
 import workspaceRouter from "./routes/workspace.router.js";
 import ENVIRONMENT from "./config/environment.config.js";
-import errorMiddleware from "./config/middlewares/error.middleware.js";
+import errorMiddleware from "./middlewares/error.middleware.js";
 
 await connectToDatabase();
 

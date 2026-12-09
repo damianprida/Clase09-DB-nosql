@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken'
-import ENVIRONMENT from '../environment.config.js'
+import ENVIRONMENT from '../config/environment.config.js'
 
 function authMiddleware (request, response, next){
     try{
